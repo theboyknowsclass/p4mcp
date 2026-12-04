@@ -1,13 +1,6 @@
 # p4mcp-cli
 
-A small command-line front end for Perforce's [P4 MCP Server](https://github.com/perforce/p4mcp-server)
-(`p4mcp-server`). It starts the server over stdio, does the MCP handshake, runs one request, prints
-the result and exits. Useful when the agent can only reach the machine with Perforce access through a
-shell (remote exec, serial link, SSH) rather than as an MCP client.
-
-Covers everything the server exposes: files, changelists, shelves, workspaces, jobs, streams and
-P4 Code Review (Swarm) reviews. The Swarm URL is discovered from the server property `P4.Swarm.URL`
-and authenticated with your p4 ticket.
+Command-line front end for Perforce's [P4 MCP Server](https://github.com/perforce/p4mcp-server): starts it over stdio, runs one request, prints the result.
 
 ## Install
 
@@ -19,23 +12,20 @@ cd C:\tools\p4mcp; copy p4mcp.example.json p4mcp.json   # then edit
 p4 login -a
 ```
 
-Python 3.11+. No other dependencies. Placed in the venv folder it finds `Scripts\p4mcp-server.exe`
-(or `bin/p4mcp-server`); otherwise it uses `p4mcp-server` from PATH, or set `"server"` in the config.
+Python 3.11+.
 
-## Config (`p4mcp.json`, next to the script)
+## Config (`p4mcp.json` next to the script, or `--config <path>`)
 
 | Key | Meaning |
 | --- | --- |
-| `P4PORT`, `P4USER`, `P4CHARSET` | Passed to the server as env vars |
-| `defaultClient`, `clients` | Workspace used when `--client` is not given; `clients` maps short aliases to workspace names |
-| `toolsets` | `--toolsets` for the server (files, changelists, shelves, workspaces, jobs, reviews, streams, p4dam) |
-| `readonly` | `true` adds `--readonly` (disables every modify_* tool) |
-| `caBundle`, `sslVerify` | TLS for the Swarm API (`--ca-bundle`, `--ssl-no-verify`) |
+| `P4PORT`, `P4USER`, `P4CHARSET` | server env vars |
+| `defaultClient`, `clients` | default workspace; short aliases |
+| `toolsets` | files, changelists, shelves, workspaces, jobs, reviews, streams, p4dam |
+| `readonly` | `true` disables every modify_* tool |
+| `caBundle`, `sslVerify` | Swarm API TLS: CA bundle path; `sslVerify: false` disables verification |
 | `maxResults` | `--max-results` |
-| `logDir` | Server log folder (default `logs` next to the script) |
-| `env` | Extra env vars for the server (e.g. `P4MCP_TLS_CA_MODE`) |
-
-`P4CONFIG` is removed from the server's environment so the workspace always comes from the config or `--client`.
+| `logDir` | server log folder (default `logs`) |
+| `env` | extra server env vars |
 
 ## Usage
 
@@ -47,44 +37,16 @@ python p4mcp-call.py --call query_reviews --args-file my-reviews.json
 python p4mcp-call.py --client other --call query_changelists --args-file pending.json
 ```
 
-`my-reviews.json`:
+- Use `--args-file` from PowerShell (inline JSON gets mangled).
+- `--raw` prints the JSON-RPC result.
+- Exit codes: 0 ok, 1 tool error, 2 usage/server failure.
+- Check server patches: `python p4mcp_patches.py --check` (re-applied on every start).
 
-```json
-{"action":"list","keywords":"your.user","keywords_fields":["author"],
- "state":["needsReview","needsRevision","approved:isPending"],
- "fields":["id","state","changes","description"],"max_results":10}
-```
+## Cline
 
-Prefer `--args-file` when calling through PowerShell or another shell layer: inline JSON quoting is easily mangled.
-
-Exit codes: 0 ok, 1 the tool returned an error, 2 usage or server failure. `--raw` prints the JSON-RPC result.
-
-## Patches to p4mcp-server
-
-`p4mcp_patches.py` holds small fixes to the installed p4mcp-server package. `p4mcp-call.py` re-applies
-any missing ones on every start, so they survive `pip install --upgrade` (the first CLI call after an
-upgrade also fixes the server that Cline runs from the same venv). Check by hand:
-`python p4mcp_patches.py --check`.
-
-- Case-insensitive changelist owner check: on a case-insensitive server the CL owner (`gbhatnagar`)
-  and `p4 info` userName (`GBhatnagar`) can differ in case, so `modify_changelists`
-  update/delete/move_files failed with "not owned by current user".
-
-## Using the server from Cline
-
-Cline runs `p4mcp-server` directly; the CLI script above is not needed for this.
-
-Where Cline keeps its MCP settings:
-
-- Easiest: in Cline, click **MCP Servers** (stack icon) → **Installed** → **Configure MCP Servers**. This opens `cline_mcp_settings.json`.
-- VS Code extension: `%APPDATA%\Code\User\globalStorage\saoudrizwan.claude-dev\settings\cline_mcp_settings.json`
-- Cline CLI / standalone: `%USERPROFILE%\.cline\data\settings\cline_mcp_settings.json`
-
-Steps:
-
-1. Do the **Install** step above (venv + `pip install p4mcp-server`).
-2. Log in once so the server has a ticket: `p4 -p ssl:perforce.example.com:1666 -u your.user login -a`.
-3. Add a `p4` entry under `mcpServers` (merge it with any servers already there):
+1. Do **Install** above.
+2. `p4 -p ssl:perforce.example.com:1666 -u your.user login -a`
+3. Cline → **MCP Servers** → **Installed** → **Configure MCP Servers**, add:
 
 ```json
 {
@@ -107,15 +69,11 @@ Steps:
 }
 ```
 
-4. Save. Cline restarts the server; `p4` should show a green dot in **MCP Servers**.
-5. Test: ask Cline "list my pending changelists".
+4. Save. The `p4` entry in Cline's **MCP Servers** shows a green dot.
+5. Test: "list my pending changelists".
 
-Notes:
-
-- Backslashes in Windows paths must be doubled in JSON.
-- Add `"--readonly"` to `args` to disable every modify_* tool.
-- `P4CLIENT` is the workspace Cline works in. Use one entry per workspace if you need several (e.g. `p4-main`, `p4-other`).
-- Server not starting: check the log in `--log-dir`, and run `p4 login -s` to see if the ticket expired.
+- Add `"--readonly"` to `args` to disable modify_* tools.
+- Not starting: check the log folder and `p4 login -s`.
 
 ## License
 
