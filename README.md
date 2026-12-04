@@ -14,7 +14,7 @@ p4 login -a
 
 Python 3.11+.
 
-## Config (`p4mcp.json`)
+## Config (`p4mcp.json` next to the script, or `--config <path>`)
 
 | Key | Meaning |
 | --- | --- |
@@ -22,7 +22,7 @@ Python 3.11+.
 | `defaultClient`, `clients` | default workspace; short aliases |
 | `toolsets` | files, changelists, shelves, workspaces, jobs, reviews, streams, p4dam |
 | `readonly` | `true` disables every modify_* tool |
-| `caBundle`, `sslVerify` | TLS for the Swarm API |
+| `caBundle`, `sslVerify` | Swarm API TLS: CA bundle path; `sslVerify: false` disables verification |
 | `maxResults` | `--max-results` |
 | `logDir` | server log folder (default `logs`) |
 | `env` | extra server env vars |
@@ -69,7 +69,7 @@ python p4mcp-call.py --client other --call query_changelists --args-file pending
 }
 ```
 
-4. Save. `p4` shows a green dot.
+4. Save. The `p4` entry in Cline's **MCP Servers** shows a green dot.
 5. Test: "list my pending changelists".
 
 - Add `"--readonly"` to `args` to disable modify_* tools.
