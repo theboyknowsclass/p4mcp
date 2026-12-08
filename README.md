@@ -14,6 +14,18 @@ p4 login -a
 
 Python 3.11+.
 
+## Upgrade
+
+```powershell
+C:\tools\p4mcp\Scripts\python.exe -m pip install --upgrade p4mcp-server
+C:\tools\p4mcp\Scripts\python.exe C:\tools\p4mcp\p4mcp_patches.py   # re-apply patches
+```
+
+- pip upgrade removes the patches; Cline starts the exe directly, so run the second line.
+- Each patch should say `ok` or `applied`; `skipped` = upstream changed that line, so update the patch.
+- Then restart the `p4` server in Cline (**MCP Servers** → **Installed** → restart).
+- New `p4mcp_patches.py` / `p4mcp-call.py` from this repo: copy into `C:\tools\p4mcp\`, run the second line.
+
 ## Config (`p4mcp.json` next to the script, or `--config <path>`)
 
 | Key | Meaning |
