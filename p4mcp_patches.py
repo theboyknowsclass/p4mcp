@@ -25,6 +25,45 @@ PATCHES = [
         "old": "if changelist['user'] != p4.run(\"info\")[0][\"userName\"]:",
         "new": "if changelist['user'].lower() != p4.run(\"info\")[0][\"userName\"].lower():",
     },
+    {
+        "name": "stale ticket error says what to do",
+        # P4Python caches the credential for the whole process: disconnect()/connect()
+        # never re-reads the ticket file, so after a `p4 login` the running server can
+        # never recover. Say so instead of the misleading "P4PASSWD invalid or unset".
+        "file": "core/connection.py",
+        "old": "raise P4Exception(f\"Failed to reconnect to P4 Server: {e}\") from e",
+        "new": "raise P4Exception(f\"The Perforce ticket held by this MCP server process is stale (a `p4 login` ran after it started). Restart the p4 MCP server, or use p4mcp-call.py for a fresh process. Original: {e}\") from e",
+    },
+    {
+        "name": "process id in log lines",
+        # Every server process appends to the same logs\p4mcp.log; tag lines by pid.
+        "file": "logging/global_logging.py",
+        "old": "'%(asctime)s - %(levelname)s - %(name)s - %(message)s'",
+        "new": "'%(asctime)s - [pid %(process)d] - %(levelname)s - %(name)s - %(message)s'",
+    },
+    {
+        "name": "inline comment on an added or deleted line",
+        # Swarm anchors a comment on an added line with rightLine only (leftLine null),
+        # and on a deleted line with leftLine only; upstream demanded both, so inline
+        # comments on new code failed validation (review 499979, 2026-12-08).
+        "file": "models/review_models.py",
+        "old": "if self.leftLine is None or self.rightLine is None or self.content is None:",
+        "new": "if (self.leftLine is None and self.rightLine is None) or self.content is None:",
+    },
+    {
+        "name": "send null leftLine for an added line",
+        # Swarm needs both line keys on an inline comment; an added line has leftLine
+        # null (a deleted line has rightLine null), so send the missing side as null.
+        "file": "services/review_services.py",
+        "old": "if context.leftLine is not None:",
+        "new": "if context.leftLine is not None or context.rightLine is not None:",
+    },
+    {
+        "name": "send null rightLine for a deleted line",
+        "file": "services/review_services.py",
+        "old": "if context.rightLine is not None:",
+        "new": "if context.rightLine is not None or context.leftLine is not None:",
+    },
 ]
 
 
